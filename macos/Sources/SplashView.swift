@@ -1078,7 +1078,7 @@ final class AppVersionManager: ObservableObject {
     init() {
         let bundleVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         let cleaned = bundleVersion?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        self.currentVersion = cleaned.isEmpty ? "1.3.0" : cleaned
+        self.currentVersion = cleaned.isEmpty ? "1.3.1" : cleaned
         restoreStickyUpdateIfNeeded()
     }
 

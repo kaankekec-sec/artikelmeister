@@ -552,7 +552,7 @@ object UiPreferences {
 
     fun resolveAppVersion(context: Context): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.3.0"
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.3.1"
 
     suspend fun checkForRequiredUpdate(currentVersion: String, force: Boolean = false) {
         val p = prefs ?: return
