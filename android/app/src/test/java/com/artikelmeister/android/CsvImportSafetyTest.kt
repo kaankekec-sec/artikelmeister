@@ -254,4 +254,53 @@ class CsvImportSafetyTest {
             assertTrue(e.message!!.contains("Hiçbir veri değiştirilmedi"))
         }
     }
+
+    // ---------- separable verbs & token limit ----------
+
+    @Test fun separableVerbsWithPipeAndLongerPhrasesAreAccepted() {
+        val csv = """
+            artikel,kelime,anlam,deste
+            -,"raus|gehen, er geht raus, ist rausgegangen",Dışarı çıkmak,Fiiller
+            -,"ein|kaufen, er kauft ein, hat eingekauft, wird einkaufen",Alışveriş yapmak,Fiiller
+        """.trimIndent()
+        val v = ok(csv)
+        assertEquals(2, v.validRows)
+        val out = CsvCards.importContent(csv, "Genel", emptyList())
+        assertEquals(2, out.added)
+        assertTrue(out.cards.any { it.word.startsWith("raus|gehen") })
+    }
+
+    @Test fun moreThanSixteenTokensIsRejected() {
+        val seventeenTokens = (1..17).joinToString(" ") { "w$it" }
+        val csv = "-,$seventeenTokens,Anlam,Genel"
+        rejected(csv, CsvCards.Rejection.NO_VALID_ROWS)
+    }
+
+    // ---------- WordList search ----------
+
+    @Test fun cardSearchMatchesGermanTurkishAndSeparableVerbs() {
+        val witz = card(Artikel.DER, "Witz", "Şaka", "Genel")
+        val idee = card(Artikel.DIE, "Idee", "Fikir", "Genel")
+        val raus = card(null, "raus|gehen, er geht raus, ist rausgegangen", "Dışarı çıkmak", "Fiiller")
+        val isik = card(null, "Licht", "Işık", "Genel")
+
+        assertTrue(CardSearch.matches(witz, ""))
+        assertTrue(CardSearch.matches(witz, "   "))
+        assertTrue(CardSearch.matches(witz, "witz"))
+        assertTrue(CardSearch.matches(witz, "WITZ"))
+        assertTrue(CardSearch.matches(witz, "witz "))
+        assertTrue(CardSearch.matches(witz, "der witz"))
+        assertTrue(CardSearch.matches(witz, "şaka"))
+        assertTrue(CardSearch.matches(witz, "saka"))
+        assertTrue(CardSearch.matches(idee, "Idee"))
+        assertTrue(CardSearch.matches(idee, "idee"))
+        assertTrue(CardSearch.matches(idee, "IDEE"))
+        assertTrue(CardSearch.matches(raus, "rausgehen"))
+        assertTrue(CardSearch.matches(raus, "raus|gehen"))
+        assertTrue(CardSearch.matches(isik, "ışık"))
+        assertTrue(CardSearch.matches(isik, "isik"))
+        assertTrue(CardSearch.matches(isik, "ISIK"))
+        assertFalse(CardSearch.matches(witz, "Katze"))
+        assertFalse(CardSearch.matches(witz, "   |   "))
+    }
 }

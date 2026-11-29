@@ -2,6 +2,7 @@ package com.artikelmeister.android
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -187,6 +188,38 @@ object ArtikelFilter {
     )
 }
 
+object CardSearch {
+    private val COMBINING_MARKS = Regex("\\p{Mn}+")
+
+    fun normalize(text: String): String {
+        val folded = buildString(text.length) {
+            for (ch in text.trim()) {
+                when (ch) {
+                    'İ', 'I', 'ı' -> append('i')
+                    else -> append(ch)
+                }
+            }
+        }.lowercase(Locale.ROOT)
+        val nfd = Normalizer.normalize(folded, Normalizer.Form.NFD)
+        return COMBINING_MARKS.replace(nfd, "")
+    }
+
+    fun matches(card: Flashcard, query: String): Boolean {
+        val q = normalize(query)
+        if (q.isEmpty()) return true
+        val qNoPipe = q.replace("|", "")
+        val word = normalize(card.word)
+        val fullTerm = normalize(card.fullGermanTerm)
+        return word.contains(q) ||
+            (qNoPipe.isNotEmpty() && word.replace("|", "").contains(qNoPipe)) ||
+            fullTerm.contains(q) ||
+            (qNoPipe.isNotEmpty() && fullTerm.replace("|", "").contains(qNoPipe)) ||
+            normalize(card.meaning).contains(q) ||
+            normalize(card.displayArtikel).contains(q) ||
+            normalize(card.cleanDeckName).contains(q)
+    }
+}
+
 object CsvCards {
     // ------------------------------------------------------------------ Validation (runs BEFORE any data is touched)
 
@@ -209,11 +242,11 @@ object CsvCards {
     private const val MAX_COLUMNS = 8
     private const val MAX_ARTICLE_CHARS = 12
     private const val MAX_WORD_CHARS = 80
-    private const val MAX_WORD_TOKENS = 6
+    private const val MAX_WORD_TOKENS = 16
     private const val MAX_MEANING_CHARS = 200
     private const val MAX_DECK_CHARS = 60
     private val WHITESPACE = Regex("\\s+")
-    private const val FORBIDDEN_WORD_CHARS = "{}[]<>|\\"
+    private const val FORBIDDEN_WORD_CHARS = "{}[]<>\\"
 
     val ACCEPTED_MIME_TYPES = arrayOf(
         "text/csv", "text/comma-separated-values", "application/csv",

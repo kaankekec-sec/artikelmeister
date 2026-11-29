@@ -253,6 +253,34 @@ do {
     check(L10n.tabStudy(.tr) != L10n.tabStudy(.en) && L10n.tabStudy(.en) != L10n.tabStudy(.de), "tabStudy distinct across TR/EN/DE")
 }
 
+// ---------- CardSearch ----------
+do {
+    let witz = card(.der, "Witz", meaning: "Şaka, nükte")
+    let idee = card(.die, "Idee", meaning: "Fikir")
+    var raus = card(nil, "raus|gehen, er geht raus, ist rausgegangen", meaning: "dışarı çıkmak")
+    raus.deckName = "Fiiller"
+
+    check(CardSearch.matches(witz, query: ""), "search empty matches")
+    check(CardSearch.matches(witz, query: "   \n "), "search whitespace matches")
+    check(CardSearch.matches(witz, query: "witz"), "search lowercase")
+    check(CardSearch.matches(witz, query: "WITZ"), "search uppercase ASCII I")
+    check(CardSearch.matches(witz, query: "WİTZ"), "search uppercase Turkish İ")
+    check(CardSearch.matches(witz, query: "witz "), "search trailing space")
+    check(CardSearch.matches(witz, query: "der witz"), "search fullGermanTerm")
+    check(CardSearch.matches(witz, query: "saka"), "search Turkish diacritic-insensitive meaning")
+
+    check(CardSearch.matches(idee, query: "Idee"), "search Idee exact")
+    check(CardSearch.matches(idee, query: "idee"), "search idee lowercase")
+    check(CardSearch.matches(idee, query: "IDEE"), "search IDEE uppercase")
+
+    check(CardSearch.matches(raus, query: "rausgehen"), "search pipe-stripped matches raus|gehen")
+    check(CardSearch.matches(raus, query: "raus|gehen"), "search with pipe matches raus|gehen")
+    check(CardSearch.matches(raus, query: "dışarı"), "search Turkish meaning")
+    check(CardSearch.matches(raus, query: "DISARI"), "search Turkish meaning uppercase I")
+    check(CardSearch.matches(raus, query: "fiiller"), "search deck name")
+    check(!CardSearch.matches(witz, query: "Katze"), "search non-matching returns false")
+}
+
 runCsvSafetyTests()
 print("\(total - failures)/\(total) checks passed")
 exit(failures == 0 ? 0 : 1)

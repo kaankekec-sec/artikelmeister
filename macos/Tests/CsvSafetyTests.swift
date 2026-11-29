@@ -12,6 +12,10 @@ func runCsvSafetyTests() {
     check(valid("der\tTisch\tMasa\ndie\tKatze\tKedi"), "safety: tab delimited")
     check(valid("der;Tisch;Masa\ndie;Katze;Kedi"), "safety: semicolon delimited")
     check(valid("der,Tisch,Masa\n,gehen,gitmek\n-,schnell,hizli"), "safety: articleless mixed")
+    let separableCsv = "-;raus|gehen, er geht raus, ist rausgegangen;disari cikmak;Fiiller\n-;auf|schreiben, er schreibt auf, hat aufgeschrieben;not almak;Fiiller\n-;weiter|machen;devam etmek;Fiiller"
+    check(valid(separableCsv), "safety: separable verbs with | and conjugated forms accepted")
+    let separableImport = CsvCards.importContent(separableCsv, fallbackDeck: "Genel", existing: [])
+    check(separableImport.added == 3 && separableImport.cards.first?.word == "raus|gehen, er geht raus, ist rausgegangen", "safety: separable verb imported intact")
     check(valid(CsvCards.starterPackCSV), "safety: starter pack validates")
     for name in ["../shared/samples/examplesheet.csv", "../shared/samples/wortschatzkapitel7-8.csv"] {
         let path = FileManager.default.currentDirectoryPath + "/" + name

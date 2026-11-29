@@ -895,6 +895,7 @@ class DeckStore(private val appContext: Context) {
     // MARK: - Universal Google Drive Smart Sync & Deduplication Engine
 
     fun scheduleAutoCloudSync() {
+        if (importUndo != null) return
         val authManager = GeminiAuthManager.getInstance(appContext)
         if (!authManager.isGoogleAccountConnected) return
         autoSyncJob?.cancel()
@@ -1270,7 +1271,17 @@ class DeckStore(private val appContext: Context) {
      * decoding + content validation. Throws [CsvCards.RejectedException] (Turkish message) on rejection.
      */
     fun importCSVFromUri(uri: Uri, defaultDeckName: String = "Genel"): CSVImportResult {
-        CsvCards.requireCsvName(displayNameOf(uri))
+        val displayName = displayNameOf(uri)
+        val mimeType = runCatching { appContext.contentResolver.getType(uri) }.getOrNull()
+        val isExplicitCsvMime = mimeType == "text/csv" ||
+            mimeType == "text/comma-separated-values" ||
+            mimeType == "application/csv"
+        val nameToCheck = if (displayName != null && !displayName.contains('.') && isExplicitCsvMime) {
+            null
+        } else {
+            displayName
+        }
+        CsvCards.requireCsvName(nameToCheck)
 
         val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalArgumentException(
@@ -1345,6 +1356,14 @@ class DeckStore(private val appContext: Context) {
      * cards, decks, tombstones and cloud state completely untouched (no save, no sync).
      */
     fun importCSVContent(content: String, defaultDeckName: String = "Genel"): CSVImportResult {
+        if (cardsLoadFailed) {
+            throw IllegalStateException(
+                com.artikelmeister.android.ui.UiPreferences.getString(
+                    appContext,
+                    R.string.sync_corrupt_local_aborted
+                )
+            )
+        }
         CsvCards.requireValid(content)
 
         writeImportSnapshot()
@@ -1355,6 +1374,9 @@ class DeckStore(private val appContext: Context) {
         val outcome = CsvCards.importContent(content, defaultDeckName, cards)
 
         CsvCards.buildUndo(before, outcome, previousTombstones)?.let { importUndo = it }
+        if (importUndo != null) {
+            autoSyncJob?.cancel()
+        }
 
         var removedTombstone = false
         val updatedDeleted = deletedCardKeys.toMutableMap()

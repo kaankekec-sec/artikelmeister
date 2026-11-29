@@ -47,7 +47,7 @@ struct WordListView: View {
     }
 
     private var hasSearchQuery: Bool {
-        !searchText.trimmingCharacters(in: .whitespaces).isEmpty
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var hasContentFilters: Bool {
@@ -60,8 +60,7 @@ struct WordListView: View {
     }
 
     private var filteredCards: [Flashcard] {
-        let query = hasSearchQuery ? searchText.lowercased() : ""
-        return store.cards.filter { card in
+        store.cards.filter { card in
             if let deckFilter = selectedDeckFilter, card.deckName != deckFilter {
                 return false
             }
@@ -71,11 +70,7 @@ struct WordListView: View {
             if let stageFilter = selectedStageFilter, card.stage != stageFilter {
                 return false
             }
-            return query.isEmpty
-                || card.word.lowercased().contains(query)
-                || card.meaning.lowercased().contains(query)
-                || card.displayArtikel.lowercased().contains(query)
-                || card.deckName.lowercased().contains(query)
+            return CardSearch.matches(card, query: searchText)
         }
     }
 
@@ -166,15 +161,16 @@ struct WordListView: View {
             .environmentObject(store)
         }
         .alert(alertTitle, isPresented: $showAlert) {
+            Button(L10n.ok) {
+                offerImportUndo = false
+                store.finishImportUndoWindow()
+            }
+            .keyboardShortcut(.defaultAction)
             if offerImportUndo {
-                Button("Geri al") {
+                Button(L10n.undo) {
                     store.undoLastImport()
                     offerImportUndo = false
                 }
-            }
-            Button("Tamam", role: .cancel) {
-                offerImportUndo = false
-                store.finishImportUndoWindow()
             }
         } message: {
             Text(alertMessage ?? "")
@@ -780,13 +776,17 @@ private struct WordListRow: View {
 
     /// Fixed metadata column widths so pills line up across rows.
     private enum Column {
-        static let deck: CGFloat = 150
-        static let stage: CGFloat = 124
+        static let deck: CGFloat = 116
+        static let stage: CGFloat = 116
         static let due: CGFloat = 84
     }
 
     private enum FocusTarget: Hashable {
         case row
+    }
+
+    private var isRowHighlighted: Bool {
+        isHovered || focusedTarget == .row
     }
 
     var body: some View {
@@ -814,29 +814,33 @@ private struct WordListRow: View {
                             .lineLimit(2)
                     }
                 }
-                .layoutPriority(1)
-
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        deckBadge
-                        stageBadge
-                        dueLabel
+                        deckBadgeContent
+                            .frame(width: Column.deck, alignment: .leading)
+                        stageBadgeContent
+                            .frame(width: Column.stage, alignment: .leading)
+                        dueLabelContent
+                            .frame(width: Column.due, alignment: .trailing)
                     }
-                    VStack(alignment: .trailing, spacing: 3) {
-                        deckBadge
-                        stageBadge
-                        dueLabel
+                    VStack(alignment: .trailing, spacing: 4) {
+                        HStack(spacing: 6) {
+                            deckBadgeContent
+                            stageBadgeContent
+                        }
+                        dueLabelContent
                     }
                 }
+                .fixedSize()
 
                 rowActions
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(
-                isHovered || focusedTarget == .row
+                isRowHighlighted
                     ? AppPalette.blueBadgeBackground
                     : Color.primary.opacity(isStriped ? 0.035 : 0)
             )
@@ -855,20 +859,35 @@ private struct WordListRow: View {
         }
     }
 
-    private var deckBadge: some View {
-        Label(card.deckName, systemImage: "folder")
-            .font(.caption2.weight(.medium))
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(AppPalette.articleNone)
-            .background(AppPalette.articleNoneBadgeBackground, in: Capsule())
-            .help(card.deckName)
-            .frame(width: Column.deck, alignment: .leading)
+    private var deckBadgeContent: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "folder")
+                .font(.caption2)
+            Text(card.cleanDeckName)
+                .font(.caption2.weight(.medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .foregroundStyle(isRowHighlighted ? Color.primary : AppPalette.articleNone)
+        .background(
+            isRowHighlighted
+                ? Color(nsColor: .controlBackgroundColor)
+                : AppPalette.articleNoneBadgeBackground,
+            in: Capsule()
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(
+                    isRowHighlighted ? Color.primary.opacity(0.14) : Color.clear,
+                    lineWidth: 0.75
+                )
+        )
+        .help(card.cleanDeckName)
     }
 
-    private var stageBadge: some View {
+    private var stageBadgeContent: some View {
         HStack(spacing: 5) {
             Circle()
                 .fill(card.stage.color)
@@ -876,20 +895,32 @@ private struct WordListRow: View {
                 .accessibilityHidden(true)
             Text(card.stage.title)
                 .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .foregroundStyle(.primary)
-        .background(card.stage.badgeBackground, in: Capsule())
-        .frame(width: Column.stage, alignment: .leading)
+        .background(
+            isRowHighlighted
+                ? Color(nsColor: .controlBackgroundColor)
+                : card.stage.badgeBackground,
+            in: Capsule()
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(
+                    isRowHighlighted ? Color.primary.opacity(0.14) : Color.clear,
+                    lineWidth: 0.75
+                )
+        )
     }
 
-    private var dueLabel: some View {
+    private var dueLabelContent: some View {
         Text(dueText)
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .frame(width: Column.due, alignment: .trailing)
     }
 
     private var rowActions: some View {

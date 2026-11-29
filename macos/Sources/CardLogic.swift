@@ -226,10 +226,10 @@ enum CsvCards {
     private static let maxColumns = 8
     private static let maxArticleChars = 12
     private static let maxWordChars = 80
-    private static let maxWordTokens = 6
+    private static let maxWordTokens = 16
     private static let maxMeaningChars = 200
     private static let maxDeckChars = 60
-    private static let forbiddenWordChars: Set<Character> = ["{", "}", "[", "]", "<", ">", "|", "\\"]
+    private static let forbiddenWordChars: Set<Character> = ["{", "}", "[", "]", "<", ">", "\\"]
 
     static func message(_ reason: Rejection, valid: Int = 0, invalid: Int = 0) -> String {
         switch reason {
@@ -652,5 +652,40 @@ enum VersionChecker {
             return false
         }
         return latest > current
+    }
+}
+
+enum CardSearch {
+    static func normalize(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "İ", with: "i")
+            .replacingOccurrences(of: "ı", with: "i")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    static func matches(_ card: Flashcard, query: String) -> Bool {
+        let normalizedQuery = normalize(query)
+        if normalizedQuery.isEmpty { return true }
+        let pipeStrippedQuery = normalizedQuery.replacingOccurrences(of: "|", with: "")
+
+        let fields = [
+            card.word,
+            card.fullGermanTerm,
+            card.meaning,
+            card.displayArtikel,
+            card.cleanDeckName
+        ]
+
+        return fields.contains { field in
+            let normalizedField = normalize(field)
+            if normalizedField.contains(normalizedQuery) {
+                return true
+            }
+            if !pipeStrippedQuery.isEmpty &&
+                normalizedField.replacingOccurrences(of: "|", with: "").contains(pipeStrippedQuery) {
+                return true
+            }
+            return false
+        }
     }
 }

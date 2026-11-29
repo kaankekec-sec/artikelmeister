@@ -1244,6 +1244,19 @@ final class DeckStore: ObservableObject {
     /// Validates, snapshots, then imports. A rejected file throws and leaves cards, decks, tombstones
     /// and cloud state completely untouched (no save, no sync).
     func importCSVContent(_ content: String, defaultDeckName: String = "Genel") throws -> CSVImportResult {
+        if cardsLoadFailed {
+            throw NSError(
+                domain: "CSVImport",
+                code: 2,
+                userInfo: [
+                    NSLocalizedDescriptionKey: L10n.text(
+                        "Yerel kelime dosyası okunamadı; veri kaybını önlemek için içe aktarma durduruldu.",
+                        en: "Local word file could not be read; import stopped to prevent data loss.",
+                        de: "Lokale Wortdatei konnte nicht gelesen werden; Import zum Schutz vor Datenverlust gestoppt."
+                    )
+                ]
+            )
+        }
         try CsvCards.requireValid(content)
         writeImportSnapshot()
         let before = cards
@@ -1253,6 +1266,8 @@ final class DeckStore: ObservableObject {
         let outcome = CsvCards.importContent(content, fallbackDeck: defaultDeckName, existing: cards)
         if let undo = CsvCards.buildUndo(before: before, outcome: outcome, previousTombstones: previousTombstones) {
             importUndo = undo
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
         }
         var removedTombstone = false
         for key in outcome.addedKeys where deletedCardKeys.removeValue(forKey: key) != nil {

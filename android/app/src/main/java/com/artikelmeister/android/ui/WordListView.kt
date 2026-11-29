@@ -137,6 +137,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.artikelmeister.android.Artikel
 import com.artikelmeister.android.ArtikelFilter
+import com.artikelmeister.android.CardSearch
 import com.artikelmeister.android.CardStage
 import com.artikelmeister.android.CsvCards
 import com.artikelmeister.android.DeckStore
@@ -245,19 +246,12 @@ fun WordListView(
         searchText,
         pendingDeleteIds.toList()
     ) {
-        val q = searchText.trim().lowercase(trLocale)
         store.cards.filter { card ->
             if (pendingDeleteIds.contains(card.id)) return@filter false
             if (selectedDeckFilter != null && card.deckName != selectedDeckFilter) return@filter false
             if (!ArtikelFilter.matches(card, artikelFilterKey.ifEmpty { null })) return@filter false
             if (selectedStageFilter != null && card.stage != selectedStageFilter) return@filter false
-            if (q.isNotEmpty()) {
-                return@filter card.word.lowercase(trLocale).contains(q) ||
-                    card.meaning.lowercase(trLocale).contains(q) ||
-                    card.displayArtikel.lowercase(Locale.ROOT).contains(q) ||
-                    card.deckName.lowercase(trLocale).contains(q)
-            }
-            true
+            CardSearch.matches(card, searchText)
         }
     }
     val visibleTotal = store.cards.size - pendingDeleteIds.size

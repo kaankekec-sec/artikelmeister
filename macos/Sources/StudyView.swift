@@ -109,15 +109,16 @@ struct StudyView: View {
             .environmentObject(store)
         }
         .alert(importTitle, isPresented: $showImportAlert) {
+            Button(L10n.ok) {
+                offerImportUndo = false
+                store.finishImportUndoWindow()
+            }
+            .keyboardShortcut(.defaultAction)
             if offerImportUndo {
-                Button(L10n.undo, role: .destructive) {
+                Button(L10n.undo) {
                     importUndoSucceeded = store.undoLastImport()
                     offerImportUndo = false
                 }
-            }
-            Button(L10n.ok, role: .cancel) {
-                offerImportUndo = false
-                store.finishImportUndoWindow()
             }
         } message: {
             Text(importMessage)
